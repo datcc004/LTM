@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import mysql.connector
 
-from config import DB_CONFIG
+from common.config import DB_CONFIG
 
 START = datetime.date(2026, 1, 1)
 END = datetime.date(2026, 11, 27)

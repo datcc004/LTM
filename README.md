@@ -1,53 +1,70 @@
-# 🎡 Hệ Thống Điểm Danh & Quản Lý Nhân Sự - KIDS PARK
+# 🎡 Hệ Thống Điểm Danh Nhân Sự KIDS PARK (Client-Server TCP Socket)
 
-Ứng dụng Web hỗ trợ điểm danh nhân viên bằng nhận diện khuôn mặt và quản lý lịch phân ca tuần theo thời gian thực, tương thích trên cả máy tính và điện thoại di động.
+Ứng dụng **Client-Server standalone** giao tiếp trực tiếp qua **TCP Socket thuần** (không sử dụng HTTP/HTTPS, API hay giao thức web), hỗ trợ điểm danh khuôn mặt bằng camera laptop và quản lý lịch phân ca tuần với MySQL.
 
-## 🚀 Công nghệ sử dụng
-* **Ngôn ngữ:** Python 3.13
-* **Giao diện Web:** Streamlit
-* **Xử lý ảnh & Nhận diện khuôn mặt:** OpenCV (`Haar Cascade Classifier`)
-* **Cơ sở dữ liệu:** MySQL 8.0
-* **Xuất báo cáo:** Pandas, OpenPyXL (`.xlsx`)
-
-## 📁 Cấu trúc thư mục dự án
+## 🏗️ Kiến trúc & Cấu trúc thư mục
 ```text
 KIDS_PARK_Attendance/
-├── app_streamlit.py       # Ứng dụng chính (Giao diện Streamlit)
-├── ui_theme.py            # Hệ thống thiết kế UI & components
-├── database.py            # Tầng truy xuất & xử lý CSDL MySQL
-├── config.py              # Cấu hình kết nối MySQL
-├── requirements.txt       # Danh sách thư viện phụ thuộc
-├── README.md              # Tài liệu hướng dẫn
-├── docs/                  # Tài liệu báo cáo dự án (.docx)
-├── models/                # Mô hình nhận diện khuôn mặt Haar Cascade (.xml)
-├── sql/                   # Kịch bản khởi tạo CSDL (.sql)
-├── scripts/               # Các script tiện ích / tạo dữ liệu mẫu (.py)
-└── hrms/                  # Hệ thống quản lý nhân sự (Node.js)
+├── server/                     # Phân hệ Server
+│   ├── server_socket.py        # TCP Socket Server (hiển thị IP/Port, tiếp nhận kết nối, xử lý gói tin)
+│   └── database.py             # Mô-đun truy xuất & xử lý CSDL MySQL (kids_park_db)
+├── client/                     # Phân hệ Client (Desktop Standalone)
+│   └── client_app.py           # Giao diện Tkinter + Camera Laptop + TCP Socket Client
+├── common/                     # Mô-đun dùng chung
+│   ├── config.py               # Cấu hình kết nối MySQL
+│   └── net_protocol.py         # Giao thức đóng/mở gói tin TCP (4-byte length prefix + JSON)
+├── models/
+│   └── haarcascade_frontalface_default.xml  # Mô hình nhận diện khuôn mặt OpenCV
+├── sql/
+│   └── kids_park_db.sql        # Kịch bản khởi tạo CSDL MySQL
+├── scripts/
+│   ├── seed_attendance_2026.py # Sinh dữ liệu điểm danh mẫu năm 2026
+│   └── seed_current_week.py    # Sinh lịch phân ca & điểm danh tuần hiện tại
+├── tests/
+│   └── test_socket_flow.py     # Kiểm thử tự động luồng Client-Server TCP Socket + MySQL
+├── docs/                       # Tài liệu báo cáo
+└── requirements.txt            # Thư viện Python phụ thuộc
 ```
 
-## ✨ Chức năng chính
-* **Quản lý (`Quan_ly`):**
-  * Thêm tài khoản nhân viên mới (không yêu cầu chụp ảnh trước).
-  * Phân ca làm việc theo ma trận tuần trực quan (`A`, `C`, `T`, `AC`, `AT`, `OFF`).
-  * Theo dõi lịch sử check-in toàn hệ thống và trích xuất bảng công tháng ra file Excel (`.xlsx`).
-* **Nhân viên (`Nhan_vien`):**
-  * Tự động chụp ảnh đăng ký khuôn mặt mẫu kết hợp điểm danh trong lần đầu tiên.
-  * Điểm danh trực tiếp qua camera điện thoại hoặc webcam máy tính.
-  * Xem lịch làm việc cá nhân theo tuần và tra cứu lịch sử điểm danh.
+## ✨ Chức năng theo phân hệ
+- **TCP Socket Server (`server/server_socket.py`):**
+  - Bind địa chỉ IP & Port (`0.0.0.0:5000`), hiển thị IP LAN / Localhost.
+  - Tiếp nhận đa kết nối Client (`threading`), ghi nhận log từng gói tin RX/TX và kích thước bytes.
+  - Xác thực tài khoản, phát hiện & đối chiếu khuôn mặt bằng OpenCV Haar Cascade, truy xuất MySQL.
+- **Desktop Client Nhân viên (`client/client_app.py`):**
+  - Kết nối tới `IP:Port` của Server qua TCP Socket.
+  - Mở camera laptop, chụp ảnh gửi gói tin qua socket để đăng ký khuôn mặt lần đầu hoặc điểm danh ca làm.
+  - Xem lịch phân ca tuần và lịch sử điểm danh cá nhân.
+- **Desktop Client Quản lý (`client/client_app.py`):**
+  - Quản lý nhân sự (xem, thêm, xóa nhân viên).
+  - Phân ca tuần theo ma trận (`A`, `C`, `T`, `AC`, `AT`, `OFF`).
+  - Tra cứu lịch sử chấm công toàn hệ thống & bảng công theo tháng.
+
+## 🕒 Quy ước mã ca làm việc
+| Mã ca | Ý nghĩa | Khung giờ |
+| :--- | :--- | :--- |
+| **A** | Ca Sáng | 08:00 – 17:00 |
+| **C** | Ca Chiều | 13:00 – 22:00 |
+| **T** | Ca Tối | 22:00 – 06:00 |
+| **AC** | Ca gộp Sáng + Chiều | 08:00 – 22:00 |
+| **AT** | Ca gộp Sáng + Tối | 08:00 – 17:00 & 22:00 – 06:00 |
+| **OFF** | Ngày nghỉ | — |
 
 ## ⚙️ Hướng dẫn cài đặt & Chạy ứng dụng
-1. Cài đặt các thư viện cần thiết:
-   ```bash
+1. Cài đặt thư viện:
+   ```powershell
    pip install -r requirements.txt
    ```
-2. Khởi tạo cơ sở dữ liệu:
-   Import file `sql/kids_park_db.sql` vào MySQL và cập nhật thông tin tài khoản kết nối trong file `config.py`.
-
-3. Khởi chạy ứng dụng:
-   ```bash
-   python -m streamlit run app_streamlit.py
+2. Khởi tạo CSDL MySQL từ `sql/kids_park_db.sql` và kiểm tra cấu hình trong `common/config.py`.
+3. Khởi chạy **Server** (Terminal 1):
+   ```powershell
+   python server/server_socket.py
+   ```
+4. Khởi chạy **Client** (Terminal 2):
+   ```powershell
+   python client/client_app.py
    ```
 
-## 🔐 Tài khoản trải nghiệm mặc định
-* **Quản lý:** Mã `QL01` | Mật khẩu: `123456`
-* **Nhân viên:** Mã `NV01` ~ `NV15` | Mật khẩu: `123456`
+## 🔐 Tài khoản mẫu
+- **Quản lý:** `QL01` | Mật khẩu: `123456`
+- **Nhân viên:** `NV01` ~ `NV15` | Mật khẩu: `123456`
