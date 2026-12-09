@@ -102,6 +102,7 @@ class ClientApp:
         self._nav_items: dict[str, tk.Label] = {}
         self._pages: dict[str, tk.Frame] = {}
         self._active_page: str = ""
+        self._hb_after_id: str | None = None
 
         self.container = tk.Frame(self.root, bg=APPLE["bg"])
         self.container.pack(fill="both", expand=True)
@@ -116,6 +117,9 @@ class ClientApp:
             return None
 
     def _clear(self) -> None:
+        if self._hb_after_id is not None:
+            self.root.after_cancel(self._hb_after_id)
+            self._hb_after_id = None
         self._stop_camera()
         self._nav_items.clear()
         self._pages.clear()
@@ -289,16 +293,36 @@ class ClientApp:
         self.nav_wrap = tk.Frame(sidebar, bg=APPLE["sidebar"], padx=12)
         self.nav_wrap.pack(fill="x")
 
-        # Sidebar Bottom: Socket status + Logout
+        # Sidebar Bottom: Socket status + Heartbeat + Logout
         footer = tk.Frame(sidebar, bg=APPLE["sidebar"], padx=16, pady=16)
         footer.pack(side="bottom", fill="x")
-        StatusPill(footer, text=f"● {self.net.host}:{self.net.port}", tone="green").pack(anchor="w", pady=(0, 10))
+        StatusPill(footer, text=f"● {self.net.host}:{self.net.port} · ♥ 5s", tone="green").pack(anchor="w", pady=(0, 10))
         AppleButton(footer, "Đăng xuất", command=self._logout, variant="secondary", width=200, height=34).pack()
 
         if self.user["vai_tro"] == "Quan_ly":
             self._build_manager_pages()
         else:
             self._build_staff_pages()
+        self._schedule_heartbeat()
+
+    def _schedule_heartbeat(self) -> None:
+        if not self.user or not self.net.sock:
+            return
+        user_snapshot = self.user
+
+        def _beat() -> None:
+            try:
+                self.net.request({
+                    "action": "HEARTBEAT",
+                    "ma_nv": user_snapshot["ma_nv"],
+                    "ho_ten": user_snapshot["ho_ten"],
+                    "vai_tro": user_snapshot["vai_tro"],
+                })
+            except Exception:  # noqa: BLE001
+                pass
+
+        threading.Thread(target=_beat, daemon=True).start()
+        self._hb_after_id = self.root.after(5000, self._schedule_heartbeat)
 
     def _add_page(self, key: str, title: str, builder: Callable[[tk.Frame], None]) -> None:
         nav = tk.Label(

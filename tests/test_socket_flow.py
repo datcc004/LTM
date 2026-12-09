@@ -25,9 +25,12 @@ def main() -> None:
     try:
         cli.connect("127.0.0.1", 15000)
 
-        # 1. PING
+        # 1. PING & HEARTBEAT
         r_ping = cli.request({"action": "PING"})
         assert r_ping["ok"] is True and r_ping["message"] == "PONG", r_ping
+
+        r_hb = cli.request({"action": "HEARTBEAT", "ma_nv": "NV01", "ho_ten": "Test", "vai_tro": "Nhan_vien"})
+        assert r_hb["ok"] is True and r_hb["message"] == "HEARTBEAT_ACK", r_hb
 
         # 2. LOGIN sai mật khẩu
         r_bad = cli.request({"action": "LOGIN", "ma_nv": "NV01", "mat_khau": "wrong"})

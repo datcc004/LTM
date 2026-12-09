@@ -430,3 +430,46 @@ def save_weekly_schedule_matrix(matrix_data, start_date):
     conn.commit()
     cursor.close()
     conn.close()
+
+
+
+_SQL_TABLE_QUERIES = {
+    "nhan_vien": """
+        SELECT id, ma_nv, ho_ten, chuc_vu, khu_vuc, vai_tro,
+               IF(face_encoding IS NOT NULL, 'Da dang ky', 'Chua') AS khuon_mat,
+               created_at
+        FROM nhan_vien ORDER BY id ASC LIMIT %s
+    """,
+    "ca_lam_viec": "SELECT id, ten_ca, gio_bat_dau, gio_ket_thuc FROM ca_lam_viec ORDER BY id ASC LIMIT %s",
+    "lich_phan_ca": """
+        SELECT p.id, n.ma_nv, n.ho_ten, c.ten_ca, p.ngay_lam
+        FROM lich_phan_ca p
+        JOIN nhan_vien n ON p.nhan_vien_id = n.id
+        JOIN ca_lam_viec c ON p.ca_lam_id = c.id
+        ORDER BY p.ngay_lam DESC, p.id DESC LIMIT %s
+    """,
+    "diem_danh": """
+        SELECT d.id, n.ma_nv, n.ho_ten, c.ten_ca, d.thoi_gian_checkin, d.trang_thai
+        FROM diem_danh d
+        JOIN nhan_vien n ON d.nhan_vien_id = n.id
+        LEFT JOIN ca_lam_viec c ON d.ca_lam_id = c.id
+        ORDER BY d.thoi_gian_checkin DESC LIMIT %s
+    """,
+}
+
+
+def get_sql_overview(table_name: str = "nhan_vien", limit: int = 120):
+    """Lấy thống kê số dòng 4 bảng MySQL và dữ liệu xem trước của bảng được chọn."""
+    if table_name not in _SQL_TABLE_QUERIES:
+        table_name = "nhan_vien"
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    counts = {}
+    for tbl in _SQL_TABLE_QUERIES:
+        cursor.execute(f"SELECT COUNT(*) AS cnt FROM {tbl}")
+        counts[tbl] = cursor.fetchone()["cnt"]
+    cursor.execute(_SQL_TABLE_QUERIES[table_name], (int(limit),))
+    rows = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return counts, rows
